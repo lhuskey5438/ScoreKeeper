@@ -26,6 +26,12 @@ summary{cursor:pointer;font-weight:750}
 .find-frame.active{cursor:crosshair}
 .find-frame.locked{cursor:default}
 .find-target{font-size:clamp(1.25rem,3vw,2rem);color:var(--gold);margin:5px 0 8px}
+.logo-image{display:block;width:min(100%,340px);height:auto;aspect-ratio:1;object-fit:contain;margin:10px auto;border-radius:8px;background:#fff}
+.player-view.logo-mode{max-width:550px;margin:12px auto}
+.logo-mode .count{font-size:clamp(40px,9vw,70px);margin:8px 0}
+.logo-mode .track{margin-bottom:12px}
+.logo-mode .logo-image{width:min(100%,300px)}
+button[aria-pressed="true"]{background:var(--gold);color:#102a2c;border-color:var(--gold);opacity:1}
 </style></head>
 <body><header><div class="brand">✦ HOLIDAY EMOJI <span class="gold">SHOWDOWN</span></div><div class="badge">LIVE GAME SCORING</div></header><main>
 <section id="home" class="grid">
@@ -38,6 +44,8 @@ summary{cursor:pointer;font-weight:750}
 <div class="grid"><div class="stack">
 <div class="panel stack"><div class="row between"><h2 id="controlTitle">Emoji Showdown</h2><span class="badge" id="qnum">Ready</span></div>
 <div id="hostEmoji" hidden><div class="tiles" id="hostTiles"></div><div id="hostReveal" class="center" hidden><div class="eyebrow">Correct answer</div><div class="answer" id="hostAnswer"></div><p class="answer-description" id="hostDescription"></p></div><div id="hostWinner" class="center" hidden><div class="eyebrow">Emoji Showdown complete</div><div class="answer" id="winnerText"></div></div></div>
+<div id="pptMode" class="stack" hidden><div class="eyebrow">PowerPoint game type</div><div class="row"><button id="logoMode" class="secondary" aria-pressed="false">Logo quiz · 15 rounds</button><button id="manualMode" class="secondary" aria-pressed="false">Manual PowerPoint rounds</button></div><p class="small" style="margin:0">Logo quiz uses the built-in pictures and answer key. Manual mode is for other slides.</p></div>
+<div id="hostLogo" class="center" hidden><h2 id="hostLogoTitle">Guess the logo</h2><img class="logo-image" id="hostLogoImage" alt="Identify this cropped logo" hidden><div id="hostLogoReveal" hidden><div class="eyebrow">Correct answer</div><div class="answer" id="hostLogoAnswer"></div></div><div id="hostLogoWinner" class="answer" hidden></div></div>
 <div id="hostFind" hidden><h2 id="hostFindTarget" class="find-target"></h2><div class="find-frame" id="hostFindFrame"><img id="hostFindImage" alt="Find the hidden item" draggable="false"><svg id="hostFindOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden><polygon id="hostFindPolygon"/></svg></div><div id="hostFindWinner" class="center" hidden><div class="eyebrow">Find the Item complete</div><div id="findWinnerText" class="answer"></div></div></div>
 <div class="row between"><div><div class="muted small" id="roundStatus">Waiting to start</div><div id="available" class="gold">Up to 1,000 points</div></div><div class="count" id="count">30s</div></div>
 <div class="track"><div id="progress" style="width:100%"></div></div>
@@ -58,6 +66,7 @@ summary{cursor:pointer;font-weight:750}
 <div class="count" id="playerCount">30</div>
 <div class="track" aria-hidden="true"><div id="playerProgress" style="width:100%"></div></div>
 <div id="playerFind" hidden><h2 id="playerFindTarget" class="find-target"></h2><p id="findHint" class="small" style="margin:4px 0">Click the hidden item in the picture.</p><div class="find-frame" id="playerFindFrame"><img id="playerFindImage" alt="Find the hidden item" draggable="false"><svg id="playerFindOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden><polygon id="playerFindPolygon"/></svg></div><div id="playerFindWinner" hidden><div class="eyebrow">Find the Item complete</div><div id="playerFindWinnerText" class="answer"></div></div></div>
+<div id="playerLogo" hidden><h2 id="playerLogoTitle">Guess the logo</h2><img class="logo-image" id="playerLogoImage" alt="Identify this cropped logo" hidden><div id="playerLogoReveal" hidden><div class="eyebrow">Correct answer</div><div class="answer" id="playerLogoAnswer"></div></div><div id="playerLogoWinner" class="answer" hidden></div></div>
 <form id="answerForm" class="joinrow"><input id="guess" aria-label="Your answer" maxlength="120" autocomplete="off" placeholder="Type your answer…" disabled><button id="submit" disabled>Submit</button></form>
 <div id="playerMsg" class="notice" role="status"></div><div id="playerBoard" hidden><h2>Leaderboard</h2><div id="playerScores" class="scores"></div></div>
 </section>
@@ -71,11 +80,11 @@ const flags={
  'flag-br':()=>'<svg class="flag" role="img" aria-label="Flag of Brazil" viewBox="0 0 140 100"><rect width="140" height="100" fill="#009b3a"/><path d="M70 12 L124 50 70 88 16 50Z" fill="#ffdf00"/><circle cx="70" cy="50" r="24" fill="#002776"/><path d="M47 43 Q76 38 92 59 L89 65 Q67 47 47 49Z" fill="white"/><g fill="white">'+[[60,58],[66,67],[74,63],[81,70],[83,57],[71,55],[57,52],[78,35],[88,67],[64,59],[70,72]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r=".9"/>').join('')+'</g></svg>'
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let role='',code='',key='',state=null,loop=null,busy=false,hostBusy=false,prevNumber=-1,prevPhase='',prevMode='',polling=false,epoch=0;
+let role='',code='',key='',state=null,loop=null,busy=false,hostBusy=false,prevNumber=-1,prevPhase='',prevMode='',prevPpt='',polling=false,epoch=0;
 async function request(action,body){const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{headers:key?{Authorization:'Bearer '+key}:{}};const r=await fetch('/api/'+action,options);const data=await r.json();if(!r.ok)throw Error(data.error||'Connection error');return data}
 const cmd=(a,d={})=>request(a,{code,key,...d});
 function section(id){['home','setup','game','player'].forEach(x=>hide(x,x!==id))}
-function game(r,c,k){role=r;code=c;key=k;prevNumber=-1;prevPhase='';prevMode='';document.body.classList.toggle('playing',r==='player');section(r==='player'?'player':'game');text('code',c);$('joinLink').value=location.origin+'/?room='+c;clearInterval(loop);poll();loop=setInterval(poll,650)}
+function game(r,c,k){role=r;code=c;key=k;prevNumber=-1;prevPhase='';prevMode='';prevPpt='';document.body.classList.toggle('playing',r==='player');section(r==='player'?'player':'game');text('code',c);$('joinLink').value=location.origin+'/?room='+c;clearInterval(loop);poll();loop=setInterval(poll,650)}
 async function poll(){if(polling||hostBusy||busy)return;polling=true;const version=epoch;try{const s=await request('state?code='+encodeURIComponent(code));if(s.code===code&&version===epoch)render(s)}catch(e){text(role==='player'?'playerMsg':'gameMsg','Connection interrupted. Retrying… '+e.message)}finally{polling=false}}
 function emojiTiles(id,s){const el=$(id),signature=(s.clues||[]).join('|');if(el.dataset.clues===signature)return;el.dataset.clues=signature;el.innerHTML=Array.from({length:4},(_,i)=>s.clues?.[i]?'<div class="tile">'+(flags[s.clues[i]]?flags[s.clues[i]]():esc(s.clues[i]))+'</div>':'<div class="tile empty">?</div>').join('')}
 function ranksFor(s){return (s.players||[]).slice().sort((a,b)=>b.score-a.score||a.id-b.id)}
@@ -94,25 +103,41 @@ function showFind(prefix,s){
  const active=prefix==='player'&&s.phase==='live'&&!s.me?.solved&&!busy;
  frame.classList.toggle('active',active);frame.classList.toggle('locked',!active);
 }
-function render(s){state=s;const live=s.phase==='live',reveal=s.phase==='reveal',lobby=s.phase==='lobby',emoji=s.mode==='emoji',find=s.mode==='find',finished=s.phase==='finished',change=s.number!==prevNumber||s.phase!==prevPhase||s.mode!==prevMode,remain=lobby?s.duration:Math.ceil(s.remaining);
+function showLogo(prefix,s){
+ const img=$(prefix+'LogoImage'),show=!!s.image,reveal=s.phase==='reveal',finished=s.phase==='finished';
+ text(prefix+'LogoTitle',show?'Guess the logo · '+s.question+' / '+s.total:finished?'Logo quiz complete':'Get ready to guess the logos');
+ hide(prefix+'LogoImage',!show);
+ if(show&&img.dataset.source!==s.image){img.dataset.source=s.image;img.src=s.image}
+ if(!show&&img.dataset.source){img.removeAttribute('src');delete img.dataset.source}
+ hide(prefix+'LogoReveal',!reveal);text(prefix+'LogoAnswer',s.answer||'');
+ hide(prefix+'LogoWinner',!finished);text(prefix+'LogoWinner',finished?winner(s):'');
+}
+function render(s){state=s;const live=s.phase==='live',reveal=s.phase==='reveal',lobby=s.phase==='lobby',emoji=s.mode==='emoji',find=s.mode==='find',logo=s.mode==='powerpoint'&&s.ppt_kind==='logo',finished=s.phase==='finished',change=s.number!==prevNumber||s.phase!==prevPhase||s.mode!==prevMode||s.ppt_kind!==prevPpt,remain=lobby?s.duration:Math.ceil(s.remaining);
 if(role==='player'){
  const solved=!!s.me?.solved;
- hide('playerEmoji',!emoji);hide('playerBoard',!(emoji||(find&&(reveal||finished))));
+ hide('playerEmoji',!emoji);hide('playerBoard',!(emoji||((find||logo)&&(reveal||finished))));
+ $('player').classList.toggle('logo-mode',logo);hide('playerLogo',!logo);
+ if(logo){showLogo('player',s);if(reveal||finished){$('playerScores').innerHTML=ranksFor(s).map(t=>'<div class="score"><span>'+esc(t.name)+(s.me?.id===t.id?' <span class="good">(you)</span>':'')+'</span><b>'+t.score.toLocaleString()+' pts</b></div>').join('')}}
  $('player').classList.toggle('find-mode',find);hide('playerFind',!find);hide('answerForm',find);
  if(find){showFind('player',s);hide('findHint',!live||solved);hide('playerFindWinner',!finished);text('playerFindWinnerText',finished?winner(s):'');if(reveal||finished){$('playerScores').innerHTML=ranksFor(s).map(t=>'<div class="score"><span>'+esc(t.name)+(s.me?.id===t.id?' <span class="good">(you)</span>':'')+'</span><b>'+t.score.toLocaleString()+' pts</b></div>').join('')}}
 
  if(emoji){text('playerRound',lobby?'Emoji Showdown':s.round+' · '+s.question+' / '+s.total);hide('playerTiles',lobby||finished);emojiTiles('playerTiles',s);hide('playerReveal',!reveal);text('playerAnswer',s.answer||'');text('playerDescription',s.description||'');hide('playerWinner',!finished);text('playerWinnerText',finished?winner(s):'');const ranks=ranksFor(s);$('playerScores').innerHTML=ranks.map((t,i)=>'<div class="score"><span>'+esc(t.name)+(s.me?.id===t.id?' <span class="good">(you)</span>':'')+'</span><b>'+t.score.toLocaleString()+' pts</b></div>').join('')}
 
- text('playerStatus',lobby?(emoji?'Waiting for host':find?'Find the Item · waiting for host':'PowerPoint mode · waiting for host'):finished?(find?'Find the Item complete':'Emoji game complete · waiting for host'):reveal?'Round complete · waiting for host':'Time remaining');
+ text('playerStatus',lobby?(emoji?'Waiting for host':find?'Find the Item · waiting for host':logo?'Logo quiz · waiting for host':'PowerPoint mode · waiting for host'):finished?(find?'Find the Item complete':logo?'Logo quiz complete · waiting for host':'Emoji game complete · waiting for host'):reveal?'Round complete · waiting for host':'Time remaining');
  text('playerCount',remain);$('playerProgress').style.width=(lobby?100:100*s.remaining/s.duration)+'%';
  if(change){$('guess').value='';text('playerMsg','')}
  $('guess').disabled=solved||busy||!live;$('submit').disabled=$('guess').disabled;
  if(solved)text('playerMsg',(find?'Found it! +':'Correct! +')+s.me.points.toLocaleString()+' points');
  if(change&&live&&!solved&&!find)$('guess').focus();
 }else{
- text('modeLabel',emoji?'Emoji Showdown · Host':find?'Find the Item · Host':'PowerPoint scoring · Host');text('controlTitle',emoji?'Emoji Showdown':find?'Find the Item':'Round controls');
- text('screenTitle',lobby?'Waiting for players':finished?(find?'Find the Item final scores':'Emoji final scores'):emoji?'Question '+s.question+' of '+s.total:find?'Find the Item '+s.question+' of '+s.total:'PowerPoint round '+s.question);
- hide('hostEmoji',!emoji);hide('answerKey',emoji||find);hide('switchPanel',false);hide('clue',!emoji);hide('hostFind',!find);
+ text('modeLabel',emoji?'Emoji Showdown · Host':find?'Find the Item · Host':'PowerPoint scoring · Host');text('controlTitle',emoji?'Emoji Showdown':find?'Find the Item':logo?'Logo quiz':'Round controls');
+ text('screenTitle',lobby?'Waiting for players':finished?(find?'Find the Item final scores':logo?'Logo quiz final scores':'Emoji final scores'):emoji?'Question '+s.question+' of '+s.total:find?'Find the Item '+s.question+' of '+s.total:logo?'Logo '+s.question+' of '+s.total:'PowerPoint round '+s.question);
+ hide('hostEmoji',!emoji);hide('answerKey',emoji||find||logo);hide('hostLogo',!logo);hide('pptMode',s.mode!=='powerpoint');
+ if(s.mode==='powerpoint'){
+  $('logoMode').setAttribute('aria-pressed',String(logo));$('manualMode').setAttribute('aria-pressed',String(!logo));
+  $('logoMode').disabled=live||hostBusy||logo;$('manualMode').disabled=live||hostBusy||!logo;
+ }
+ if(logo)showLogo('host',s);hide('switchPanel',false);hide('clue',!emoji);hide('hostFind',!find);
  $('emojiMode').textContent=emoji?'Emoji Showdown · current':'Emoji Showdown';
  $('switchMode').textContent=s.mode==='powerpoint'?'PowerPoint games · current':find?'PowerPoint games':'Switch to PowerPoint games →';
  $('switchFind').textContent=find?'Find the Item · current':'Switch to Find the Item →';
@@ -122,11 +147,11 @@ if(role==='player'){
 
  $('switchMode').disabled=!emoji||live||hostBusy;$('clue').disabled=!live||hostBusy||(s.clues||[]).length>=4;
  if(emoji){hide('hostTiles',lobby||finished);emojiTiles('hostTiles',s);hide('hostReveal',!reveal);text('hostAnswer',s.answer||'');text('hostDescription',s.description||'');hide('hostWinner',!finished);text('winnerText',finished?winner(s):'')}
- text('next',emoji?(reveal&&s.question===s.total?'Show final winners':lobby?'Start emoji game':'Start next question'):find?(reveal&&s.question===s.total?'Show final winners':lobby?'Start Find the Item':'Start next picture'):'Start 30-second round');
+ text('next',emoji?(reveal&&s.question===s.total?'Show final winners':lobby?'Start emoji game':'Start next question'):find?(reveal&&s.question===s.total?'Show final winners':lobby?'Start Find the Item':'Start next picture'):logo?(reveal&&s.question===s.total?'Show final winners':lobby?'Start logo quiz':'Start next logo'):'Start 30-second round');
  text('qnum',live?'Answering':reveal?'Review':finished?'Complete':'Ready');
- text('roundStatus',live?(emoji?'Clue '+s.clues.length+' of 4':find?'Find the hidden item':s.auto?'Automatic grading':'Collecting for manual review'):reveal?'Time is up':finished?'Game complete':'Waiting to start');
+ text('roundStatus',live?(emoji?'Clue '+s.clues.length+' of 4':find?'Find the hidden item':logo?'Identify the logo · automatic grading':s.auto?'Automatic grading':'Collecting for manual review'):reveal?'Time is up':finished?'Game complete':'Waiting to start');
  text('count',remain+'s');text('available',live?'Up to '+Math.round(100+900*s.remaining/s.duration).toLocaleString()+' points':s.duration+' seconds per round');$('progress').style.width=(lobby?100:100*s.remaining/s.duration)+'%';
- $('next').disabled=live||finished||hostBusy;$('answers').disabled=live||hostBusy;$('close').disabled=!live||hostBusy;$('reset').disabled=live||hostBusy;$('grade').disabled=hostBusy;hide('grading',emoji||find||!reveal);
+ $('next').disabled=live||finished||hostBusy;$('answers').disabled=live||hostBusy;$('close').disabled=!live||hostBusy;$('reset').disabled=live||hostBusy;$('grade').disabled=hostBusy;hide('grading',emoji||find||logo||!reveal);
  const ranks=s.players.slice().sort((a,b)=>b.score-a.score||a.id-b.id);
  const scores=ranks.length?ranks.map(t=>'<div class="score"><span><span class="rank">'+(ranks.findIndex(p=>p.score===t.score)+1)+'. </span>'+esc(t.name)+(t.solved?' <span class="good">✓</span>':'')+(t.points?'<br><span class="small muted">+'+t.points+' this round</span>':'')+'</span><b>'+t.score.toLocaleString()+' pts</b></div>').join(''):'<p class="small">Waiting for players to join.</p>';
  if($('scores').dataset.signature!==scores){$('scores').dataset.signature=scores;$('scores').innerHTML=scores}
@@ -134,7 +159,7 @@ if(role==='player'){
  const feed=s.feed.slice().reverse().map(f=>{const p=s.players.find(p=>p.id===f.player);return '<div class="feeditem"><div class="row between"><b>'+esc(f.name)+'</b><span class="'+(f.correct?'good':'muted')+'">'+(f.correct?'Accepted':find?'Missed':'Not yet accepted')+'</span></div><div>'+esc(f.answer)+' <span class="small muted">· '+f.time+'s · '+f.potential+' possible pts</span></div>'+(!find&&!f.correct&&f.potential>(p?.points||0)?'<button class="secondary accept" data-id="'+f.id+'">Accept answer</button>':'')+'</div>'}).join('')||'<p class="small">No answers yet.</p>';
  if($('feed').dataset.signature!==feed){$('feed').dataset.signature=feed;$('feed').innerHTML=feed}
 }
-prevNumber=s.number;prevPhase=s.phase;prevMode=s.mode;
+prevNumber=s.number;prevPhase=s.phase;prevMode=s.mode;prevPpt=s.ppt_kind;
 }
 async function run(a,d={}){if(hostBusy)return false;hostBusy=true;epoch++;if(state)render(state);try{const s=await cmd(a,d);hostBusy=false;render(s);text('gameMsg',a==='reset'?'All scores reset.':a==='grade'?'Matching answers graded.':'');return true}catch(e){hostBusy=false;if(state)render(state);text('gameMsg',e.message);return false}finally{poll()}}
 $('hostSetup').onclick=()=>section('setup');$('back').onclick=()=>section('home');
@@ -145,6 +170,13 @@ $('startForm').onsubmit=async e=>{e.preventDefault();if(state?.phase==='live'||h
 $('close').onclick=()=>run('close');
 $('clue').onclick=()=>run('clue');
 $('switchMode').onclick=()=>{if(confirm('Switch to PowerPoint games? This ends Emoji Showdown, keeps everyone in the room and carries scores forward.'))run('switch',{mode:'powerpoint'})};
+function switchPpt(kind){
+ if(state?.mode!=='powerpoint'||state.phase==='live'||state.ppt_kind===kind)return;
+ if(state.phase!=='lobby'&&state.phase!=='finished'&&!confirm('Switch PowerPoint game type? This starts the selected game from round 1. Scores and players stay in the room.'))return;
+ $('answers').value='';$('gradeAnswers').value='';run('ppt_kind',{kind});
+}
+$('logoMode').onclick=()=>switchPpt('logo');
+$('manualMode').onclick=()=>switchPpt('manual');
 $('switchFind').onclick=()=>{if(confirm('Switch to Find the Item? Everyone stays connected and scores carry forward.'))run('switch',{mode:'find'})};
 $('reset').onclick=()=>{if(confirm('Clear everyone’s points? All players stay in the room.'))run('reset')};
 $('gradeForm').onsubmit=async e=>{e.preventDefault();if(await run('grade',{number:state.number,answers:$('gradeAnswers').value}))$('gradeAnswers').value=''};

@@ -9,7 +9,7 @@ class GameTest(unittest.TestCase):
         self.now=self.clock.start();self.addCleanup(self.clock.stop)
         r=s.new_room({});self.code=r["code"];self.key=r["key"]
         self.p=self.join("Alex");self.q=self.join("Morgan")
-        self.host("switch")
+        self.host("switch",ppt_kind="manual")
     def join(self,name):
         return s.mutate("join",{"code":self.code,"name":name})["key"]
     def host(self,action,**kw):
@@ -114,7 +114,7 @@ class SharedRoomTest(unittest.TestCase):
                 clock.return_value+=45
                 self.assertEqual(view()["phase"],"reveal")
             self.assertEqual(host("next")["phase"],"finished")
-            switched=host("switch")
+            switched=host("switch",ppt_kind="manual")
             self.assertEqual(switched["code"],c)
             self.assertEqual(switched["question"],0)
             self.assertEqual(switched["duration"],30)
@@ -150,7 +150,7 @@ class FindItemTest(unittest.TestCase):
         r=s.new_room({});self.code=r["code"];self.key=r["key"]
         self.p=s.mutate("join",{"code":self.code,"name":"Alex"})["key"]
         self.q=s.mutate("join",{"code":self.code,"name":"Morgan"})["key"]
-        self.host("switch")
+        self.host("switch",ppt_kind="manual")
         self.host("next",answers="Earth")
         self.now.return_value=1005
         s.mutate("answer",{"code":self.code,"key":self.p,"answer":"Earth","number":1})
@@ -207,5 +207,73 @@ class FindItemTest(unittest.TestCase):
             s.mutate("answer",{"code":self.code,"key":self.p,"answer":"Tiny Key","number":num})
         with self.assertRaises(ValueError):self.host("accept",number=num,feed=0)
         with self.assertRaises(ValueError):self.host("switch",mode="powerpoint")
+
+class LogoTest(unittest.TestCase):
+    def test_logo_quiz_and_transitions(self):
+        s.ROOMS.clear()
+        with patch.object(s.time,"monotonic",return_value=1000) as clock:
+            room=s.new_room({});c,k=room["code"],room["key"]
+            def host(action,**kw):return s.mutate(action,{"code":c,"key":k,**kw})
+            p=s.mutate("join",{"code":c,"name":"Alex"})["key"]
+            q=s.mutate("join",{"code":c,"name":"Morgan"})["key"]
+            def view(key=p):return s.state(s.ROOMS[c],key)
+            def answer(key,guess,num):return s.mutate("answer",{"code":c,"key":key,"answer":guess,"number":num})
+            host("next")
+            clock.return_value+=5
+            initial=answer(p,"Diwali",1)["points"]
+            host("close")
+            lobby=host("switch")
+            self.assertEqual(lobby["ppt_kind"],"logo")
+            self.assertEqual(lobby["duration"],30)
+            self.assertEqual(lobby["total"],15)
+            self.assertEqual(view()["me"]["score"],initial)
+            self.assertNotIn("image",view())
+            names=["Target","Spotify","Audi","Puma","Airbnb","Macy's","FedEx","Mastercard","Cisco","Tata","New Balance","Amul","HDFC Bank","Northern Trust","DHL"]
+            aliases={5:"Air BnB",6:"Macys",7:"Fed Ex",8:"Master Card",11:"NewBalance",13:"HDFC",15:"D H L"}
+            images=set()
+            for i,name in enumerate(names,1):
+                start=host("next",answers="Ignore this manual key")
+                self.assertEqual(start["question"],i)
+                self.assertTrue(start["auto"])
+                self.assertEqual(view()["image"],start["image"])
+                self.assertTrue(start["image"].startswith(f"/logos/{c}/"))
+                self.assertNotIn("answer",view())
+                self.assertNotIn("answer",start)
+                self.assertNotIn("accepted",view())
+                self.assertNotIn("feed",view())
+                self.assertNotIn(name.lower(),start["image"].lower())
+                self.assertNotIn(start["image"],images)
+                images.add(start["image"])
+                self.assertTrue((s.ROOT/"logos"/f"{i}.webp").is_file())
+                num=start["number"]
+                with self.assertRaises(ValueError):host("ppt_kind",kind="manual")
+                with self.assertRaises(ValueError):s.mutate("ppt_kind",{"code":c,"key":p,"kind":"manual"})
+                clock.return_value+=1
+                self.assertEqual(answer(p,"wrong answer",num)["status"],"wrong")
+                clock.return_value+=4
+                self.assertEqual(answer(p,aliases.get(i,name).upper(),num)["points"],850)
+                self.assertEqual(answer(p,name,num)["status"],"locked")
+                clock.return_value+=10
+                self.assertEqual(answer(q,name,num)["points"],550)
+                clock.return_value+=15
+                self.assertEqual(view()["phase"],"reveal")
+                self.assertEqual(view()["answer"],name)
+                self.assertEqual(len(view()["players"]),2)
+                with self.assertRaises(ValueError):answer(p,name,num)
+            self.assertEqual(host("next")["phase"],"finished")
+            self.assertEqual(view()["me"]["score"],initial+15*850)
+            self.assertEqual(view(q)["me"]["score"],15*550)
+            self.assertNotIn("image",view())
+            manual=host("ppt_kind",kind="manual")
+            self.assertEqual(manual["code"],c)
+            self.assertEqual(manual["ppt_kind"],"manual")
+            start=host("next",answers="Earth")
+            clock.return_value+=5
+            self.assertEqual(answer(p,"earth",start["number"])["points"],850)
+            host("close")
+            find=host("switch",mode="find")
+            self.assertEqual(find["duration"],60)
+            self.assertEqual(view()["me"]["score"],initial+16*850)
+            self.assertEqual(len(find["players"]),2)
 
 if __name__=="__main__":unittest.main()

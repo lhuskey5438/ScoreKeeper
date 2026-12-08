@@ -22,6 +22,29 @@ QUESTIONS = [
  ("Holiday finale","Global",["🎀","🎁","🤫","🎅"],"Secret Santa",["secret santa exchange","secret santa gift exchange"], "A gift exchange where each person secretly gives a present to another participant."),
  ("Holiday finale","Global",["🎶","🛷","🔔","❄️"],"Jingle Bells",["jingle bell"], "A familiar holiday song about riding in a one-horse open sleigh and hearing its bells ring."),
 ]
+# Built-in PowerPoint logo quiz, in the supplied answer-key order.
+# Generic image filenames and opaque URLs avoid revealing the answers.
+LOGOS = [
+    ("Target", ["target corporation"]),
+    ("Spotify", []),
+    ("Audi", []),
+    ("Puma", []),
+    ("Airbnb", ["air bnb", "air b and b"]),
+    ("Macy's", ["macys", "macy's department store"]),
+    ("FedEx", ["fed ex", "federal express"]),
+    ("Mastercard", ["master card"]),
+    ("Cisco", ["cisco systems"]),
+    ("Tata", ["tata group"]),
+    ("New Balance", ["newbalance", "nb"]),
+    ("Amul", []),
+    ("HDFC Bank", ["hdfc", "h d f c", "h d f c bank"]),
+    ("Northern Trust", ["northerntrust", "northern trust corporation"]),
+    ("DHL", ["d h l", "dhl express"]),
+]
+
+def is_logo(r):
+    return r["mode"]=="powerpoint" and r["ppt_kind"]=="logo"
+
 # Source-pixel regions of the eight confirmed items. Converted to normalized
 # coordinates so a click works at any browser size. Never send regions live.
 def rectangle(left,top,right,bottom):
@@ -82,7 +105,7 @@ def new_room(d):
     while True:
         code="".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
         if code not in ROOMS: break
-    r={"code":code,"key":token(),"players":{},"index":-1,"number":0,"mode":"emoji","manual":1,"image_token":"","phase":"lobby","start":0,"closed":0,"accepted":set(),"solved":{},"feed":[],"touched":now}
+    r={"code":code,"key":token(),"players":{},"index":-1,"number":0,"mode":"emoji","ppt_kind":"logo","manual":1,"image_token":"","phase":"lobby","start":0,"closed":0,"accepted":set(),"solved":{},"feed":[],"touched":now}
     ROOMS[code]=r
     return {"code":code,"key":r["key"]}
 def refresh(r):
@@ -122,6 +145,15 @@ def state(r,key=""):
         n=min(4,max(r["manual"],1+int(elapsed(r)//STEP))) if live else 4 if reveal else 0
         data.update(total=len(QUESTIONS),round=q[0] if q else "Lobby",clues=q[2][:n] if q else [],answer=q[3] if reveal else None,description=q[5] if reveal else None)
         data["players"]=[{"id":p["id"],"name":p["name"],"score":p["score"],"solved":p["id"] in r["solved"],"points":r["solved"].get(p["id"],0)} for p in r["players"].values()]
+    if r["mode"]=="powerpoint":
+        data["ppt_kind"]=r["ppt_kind"]
+        if is_logo(r):
+            data["total"]=len(LOGOS)
+            if r["phase"] in ("live","reveal"):
+                data["image"]=f'/logos/{r["code"]}/{r["image_token"]}.webp'
+                if r["phase"]=="reveal": data["answer"]=LOGOS[r["index"]][0]
+            if r["phase"] in ("reveal","finished"):
+                data["players"]=[{"id":p["id"],"name":p["name"],"score":p["score"],"solved":p["id"] in r["solved"],"points":r["solved"].get(p["id"],0)} for p in r["players"].values()]
     if r["mode"]=="find":
         data["total"]=len(FIND_PUZZLES)
         if r["phase"] in ("live","reveal"):
@@ -200,17 +232,33 @@ def mutate(action,d):
                 r["phase"]="finished"
                 return state(r,key)
             accepted=set()
+        elif is_logo(r):
+            if r["index"]+1>=len(LOGOS):
+                r["phase"]="finished"
+                return state(r,key)
+            name,aliases=LOGOS[r["index"]+1]
+            accepted={norm(x) for x in [name,*aliases]}
         else:
             accepted=parse_answers(d.get("answers",""))
-        r.update(index=r["index"]+1,number=r["number"]+1,phase="live",start=time.monotonic(),closed=0,manual=1,image_token=secrets.token_hex(12) if r["mode"]=="find" else "",accepted=accepted,solved={},feed=[])
+        r.update(index=r["index"]+1,number=r["number"]+1,phase="live",start=time.monotonic(),closed=0,manual=1,image_token=secrets.token_hex(12) if r["mode"]=="find" or is_logo(r) else "",accepted=accepted,solved={},feed=[])
         for player in r["players"].values(): player["last"]=0
     elif action=="switch":
         dest=d.get("mode","powerpoint")
         if dest not in ("powerpoint","find") or r["mode"]==dest or r["mode"]=="find" or (dest=="powerpoint" and r["mode"]!="emoji"):
             raise ValueError("This game mode is not available.")
         if r["phase"]=="live": raise ValueError("End the active question before switching.")
-        r.update(mode=dest,index=-1,phase="lobby",start=0,closed=0,accepted=set(),manual=1,image_token="",solved={},feed=[])
+        ppt_kind=d.get("ppt_kind","logo")
+        if ppt_kind not in ("logo","manual"): raise ValueError("Invalid PowerPoint mode.")
+        r.update(mode=dest,ppt_kind=ppt_kind,index=-1,phase="lobby",start=0,closed=0,accepted=set(),manual=1,image_token="",solved={},feed=[])
         for player in r["players"].values(): player["last"]=0
+    elif action=="ppt_kind":
+        kind=d.get("kind")
+        if r["mode"]!="powerpoint" or kind not in ("logo","manual"):
+            raise ValueError("Invalid PowerPoint mode.")
+        if r["phase"]=="live": raise ValueError("End the active round before switching.")
+        if kind!=r["ppt_kind"]:
+            r.update(ppt_kind=kind,index=-1,phase="lobby",start=0,closed=0,accepted=set(),image_token="",solved={},feed=[])
+            for player in r["players"].values(): player["last"]=0
     elif action=="clue":
         if r["mode"]!="emoji" or r["phase"]!="live": raise ValueError("No active emoji question.")
         r["manual"]=min(4,max(r["manual"],1+int(elapsed(r)//STEP))+1)
@@ -251,15 +299,15 @@ class Handler(BaseHTTPRequestHandler):
                 q=parse_qs(u.query);code=q.get("code",[""])[0];key=self.headers.get("Authorization","").removeprefix("Bearer ")
                 with LOCK: data=state(room_for(code),key)
                 self.reply(200,data)
-            elif u.path.startswith("/puzzles/"):
+            elif u.path.startswith(("/puzzles/","/logos/")):
                 parts=u.path.split("/")
                 if len(parts)!=4 or not re.fullmatch(r"[0-9a-f]{24}\.webp",parts[3]):
                     self.reply(404,{"error":"Not found"});return
                 with LOCK:
                     r=room_for(parts[2]);refresh(r)
-                    if r["mode"]!="find" or r["phase"] not in ("live","reveal") or parts[3]!=r["image_token"]+".webp":
+                    if not ((parts[1]=="puzzles" and r["mode"]=="find") or (parts[1]=="logos" and is_logo(r))) or r["phase"] not in ("live","reveal") or parts[3]!=r["image_token"]+".webp":
                         self.reply(404,{"error":"Image not available"});return
-                    path=ROOT/"puzzles"/f'{r["index"]+1}.webp'
+                    path=ROOT/parts[1]/f'{r["index"]+1}.webp'
                     data=path.read_bytes()
                 self.reply(200,data,"image/webp")
             elif u.path=="/health": self.reply(200,{"ok":True})

@@ -12,15 +12,20 @@ One room, one link, three game modes. Up to 150 individual players.
 4. After question 15, click Show final winners. The host can then click
    Switch to PowerPoint games. You can also switch earlier between questions.
    Confirm the switch; all players remain connected under the same room code.
-5. In PowerPoint mode, have a coworker share only their slide window in Teams.
-   The player browser now displays just the timer, answer box and feedback.
-   The host enters an optional correct answer key, or leaves it empty to
-   manually grade submitted answers afterward. Separate alternate answers
-   with | (e.g. New York City | NYC).
-6. Click Start 30-second round as a slide appears. Correct answers earn up
-   to 1,000 points, decreasing by 30 points each second. Grade matching
-   answers after a round, or accept individual submissions. Manual scoring
-   uses original arrival time, not grading time.
+5. PowerPoint mode opens the built-in Logo Quiz by default. Click Start logo
+   quiz, then Start next logo. The 15 supplied logos display on both host
+   and player screens in original order. Players type the brand name;
+   common answer variants are accepted automatically. Each round lasts
+   30 seconds. Correct answers earn 100–1,000 points, decreasing by 30
+   points per second. The correct answer appears when time is up.
+   At the end click Show final winners.
+6. For other coworker-led PowerPoint games, select Manual PowerPoint rounds.
+   Have the coworker share their slide window in Teams. Players see just
+   the timer and answer box. Enter an optional correct answer key, or
+   leave it empty to collect and grade guesses after the round. Separate
+   alternative answers with | (e.g. New York City | NYC). Manual scoring
+   uses original arrival time. Switching game type retains players/scores
+   but restarts that game type's round counter.
 7. Click Switch to Find the Item when you finish the PowerPoint games.
    The host can also switch straight from Emoji Showdown if needed.
    The eight rounds follow the confirmed order: Tiny Key, Butterfly, Starfish,
@@ -40,7 +45,8 @@ PowerPoint-only site. Extract the ZIP and upload the included files to the
 same GitHub repository used by your original Render web service, replacing
 matching files. Commit and redeploy. Dockerfile, server.py, index.html and
 render.yaml must remain at repository root. Include the entire puzzles/
-folder with its eight WebP images. The Dockerfile copies these into the app.
+folder with its eight WebP images, and the entire logos/ folder with its
+15 WebP images. The Dockerfile copies both into the app.
 The existing URL stays the same.
 Deploy BEFORE your party; restarting the server loses active rooms/scores.
 Single server instance; /health route provided. Test the deployed URL before
