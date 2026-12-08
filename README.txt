@@ -1,68 +1,51 @@
-HOLIDAY ANSWER SHOWDOWN — SIMPLE PLAYER EDITION
+HOLIDAY ANSWER SHOWDOWN — POWERPOINT COMPANION
 ================================================
-A separate, Render-ready version of the Holiday Emoji Showdown.
-
-15 questions, approximately 10–15 minutes including discussion and join time.
-Players compete individually. No login or installation required.
-
-PLAYERS
-1. Enter the six-character room code and a unique display name.
-   An invite link pre-fills the room code.
-2. After joining, the only game controls are the countdown and answer box.
-   Submit guesses with Enter or the Submit button.
-3. Read the clue on the host's shared Teams screen. Players see a short
-   correct/incorrect status; one correct answer per round earns points.
-4. Wait for the host to start the next question.
+A universal answer collection and scoring app for live games in Teams.
+No built-in questions, clues or PowerPoint upload required.
 
 HOST
-1. Open the website, click Host a game, then Create room.
-2. Copy the join link into Teams chat. Share your host browser window in Teams.
-3. Start a question. The host sees emoji clues at 0, 5, 10 and 15 seconds.
-   The 30-second timer gives players 15 seconds after the final clue.
-4. The answer and short explanation appear when time expires or you click
-   End question. The host has the live individual leaderboard.
-5. Keep the collapsed Answer feed closed while sharing, as it contains
-   actual player guesses. Open it privately to accept alternate answers.
-6. Reset scores clears everyone's points and the previous round's submissions
-   without removing players or changing question progress. This is available
-   only between questions (or in the lobby or after the game).
-7. Start the next question when ready. Allow ~10 seconds to discuss each
-   answer; all 15 questions plus discussion take about 10 minutes.
-8. After question 15, click Show final winners.
+1. Create a room. Send its join link to the Teams chat once.
+2. Have the presenter share ONLY their PowerPoint window. Keep your
+   scoring website private (it displays answer keys and submitted guesses).
+3. Optionally type the correct answer(s) before starting a question.
+   Separate spelling variants with | (e.g. New York City | NYC).
+   Leave blank to collect answers and grade manually afterward.
+4. As the presenter shows the slide, click Start 30-second round.
+   Each correct answer earns up to 1,000 points based on arrival time.
+5. After the round closes automatically or you click End round,
+   enter correct/alternate answers and click Grade matching answers.
+   You can also accept individual submissions manually.
+6. Check the leaderboard. Start the next round whenever ready.
+   There is no fixed number of rounds or built-in question list.
+7. Reset scores between games (all players remain in the room).
+   Reset scores is disabled during an active round.
+
+PLAYERS
+Open the shared link, enter your display name and join. Watch the Teams
+PowerPoint and type answers in the website while the 30-second timer runs.
+With automatic grading, wrong guesses can be retried and a correct answer
+locks the round. With manual grading, submissions are recorded for review.
+Only the best correct submission per person earns points in each round.
+If a host approves an earlier correct spelling, its original time counts.
 
 SCORING
-A correct answer earns 100–1,000 points, based on time received by the server.
-Points decrease by 30 per second. Wrong guesses earn zero; retry is allowed.
-Time      Points
- 0s       1000
- 5s        850
-10s        700
-15s        550
-20s        400
-25s        250
-29s        130
-30s        round closes
+1,000 points at start; decreases 30 points/second; round closes at 30s.
+Examples: 5s=850, 10s=700, 15s=550, 20s=400, 25s=250, 29s=130.
+Manual grading uses the timestamp when the answer arrived, not grading time.
 
-TRY LOCALLY
-Extract the ZIP. On Windows run START-WINDOWS.bat (Python 3.10+ required).
-On macOS/Linux run python3 server.py. Open http://localhost:8080.
-Create a host room and open the join link in a separate browser tab.
+DEPLOY ON RENDER
+Extract the ZIP into the existing Holiday Answer Showdown GitHub repo,
+replacing same-named files. Keep Dockerfile, server.py, index.html and
+render.yaml in the repository root. Commit and redeploy the web service.
+Alternatively use a new repository/service to keep the previous version.
+Docker runtime; one server instance. The /health route is provided.
+Open the deployed HTTPS URL to host. Players use the room invite URL.
+Use the approved work network/hosting arrangement. Test before the event.
+Server memory holds scores, names and answers; restart/cold-start loses
+the room. No analytics or third-party scripts. Use display names only.
+
+LOCAL TEST
+Windows: START-WINDOWS.bat (requires Python 3.10+).
+Other systems: python3 server.py; open http://localhost:8080.
 Localhost is not accessible to remote colleagues.
-
-DEPLOY A SEPARATE WEBSITE ON RENDER
-1. Extract the ZIP and upload its contents to a new GitHub repository.
-   Dockerfile, server.py, index.html and render.yaml must be at the root.
-2. In Render, create a new Web Service connected to the new repository.
-   Choose Docker runtime and Free instance type (if desired).
-3. Deploy. Render supplies the new HTTPS website URL.
-4. Open that URL and create a room. Share the generated join link in Teams.
-   Your existing Emoji Showdown site/repository remains unchanged.
-
-Single instance hosting required. Rooms and scores are stored in server
-memory; a restart ends the game. Free hosting may sleep when idle. Start
-and test the website before the party; check access from your work network
-and colleagues' networks. No analytics or third-party scripts. Use display
-names or nicknames only. Room codes are not strong authentication.
-
-TESTS
-Run python -m unittest -v in the extracted folder.
+Run python -m unittest -v for automated tests.
