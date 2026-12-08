@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: holiday-answer-showdown
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
