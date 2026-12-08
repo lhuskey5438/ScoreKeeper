@@ -1,51 +1,59 @@
-HOLIDAY ANSWER SHOWDOWN — POWERPOINT COMPANION
-================================================
-A universal answer collection and scoring app for live games in Teams.
-No built-in questions, clues or PowerPoint upload required.
+HOLIDAY SHOWDOWN — THREE GAMES
+==================================
+One room, one link, three game modes. Up to 150 individual players.
 
-HOST
-1. Create a room. Send its join link to the Teams chat once.
-2. Have the presenter share ONLY their PowerPoint window. Keep your
-   scoring website private (it displays answer keys and submitted guesses).
-3. Optionally type the correct answer(s) before starting a question.
-   Separate spelling variants with | (e.g. New York City | NYC).
-   Leave blank to collect answers and grade manually afterward.
-4. As the presenter shows the slide, click Start 30-second round.
-   Each correct answer earns up to 1,000 points based on arrival time.
-5. After the round closes automatically or you click End round,
-   enter correct/alternate answers and click Grade matching answers.
-   You can also accept individual submissions manually.
-6. Check the leaderboard. Start the next round whenever ready.
-   There is no fixed number of rounds or built-in question list.
-7. Reset scores between games (all players remain in the room).
-   Reset scores is disabled during an active round.
+1. Open the website, click Host a game, create a room.
+2. Share the invite link in Teams chat. Players enter a display name and join.
+3. Start Emoji Showdown. The original 15 emoji puzzles display on host and
+   player screens. Four clues appear at 0, 6, 12 and 18 seconds; each round
+   lasts 45 seconds. Answers and short explanations appear at the end.
+   Correct answers earn 100–1,000 points, based on original submission time.
+   Host can accept valid spelling alternatives manually.
+4. After question 15, click Show final winners. The host can then click
+   Switch to PowerPoint games. You can also switch earlier between questions.
+   Confirm the switch; all players remain connected under the same room code.
+5. In PowerPoint mode, have a coworker share only their slide window in Teams.
+   The player browser now displays just the timer, answer box and feedback.
+   The host enters an optional correct answer key, or leaves it empty to
+   manually grade submitted answers afterward. Separate alternate answers
+   with | (e.g. New York City | NYC).
+6. Click Start 30-second round as a slide appears. Correct answers earn up
+   to 1,000 points, decreasing by 30 points each second. Grade matching
+   answers after a round, or accept individual submissions. Manual scoring
+   uses original arrival time, not grading time.
+7. Click Switch to Find the Item when you finish the PowerPoint games.
+   The host can also switch straight from Emoji Showdown if needed.
+   The eight rounds follow the confirmed order: Tiny Key, Butterfly, Starfish,
+   Red Balloon, Tiny Spoon, Yellow Umbrella, Hidden Snake, Birthday Candle.
+   Each picture has 60 seconds. Players click/tap the item directly.
+   Correct clicks lock in 100–1,000 points based on server receipt time.
+   Available points decrease by 15 per second over the minute.
+   Wrong clicks earn zero and trigger a one-second retry cooldown.
+   After the round closes, the correct location is outlined in yellow.
+   Click Start next picture; after round 8, click Show final winners.
+8. Scores carry over when switching. Click Reset scores between games if
+   you want to start the leaderboard from zero. Players stay connected.
 
-PLAYERS
-Open the shared link, enter your display name and join. Watch the Teams
-PowerPoint and type answers in the website while the 30-second timer runs.
-With automatic grading, wrong guesses can be retried and a correct answer
-locks the round. With manual grading, submissions are recorded for review.
-Only the best correct submission per person earns points in each round.
-If a host approves an earlier correct spelling, its original time counts.
+DEPLOYMENT
+This replaces the original Holiday Emoji Showdown files, not the separate
+PowerPoint-only site. Extract the ZIP and upload the included files to the
+same GitHub repository used by your original Render web service, replacing
+matching files. Commit and redeploy. Dockerfile, server.py, index.html and
+render.yaml must remain at repository root. Include the entire puzzles/
+folder with its eight WebP images. The Dockerfile copies these into the app.
+The existing URL stays the same.
+Deploy BEFORE your party; restarting the server loses active rooms/scores.
+Single server instance; /health route provided. Test the deployed URL before
+the event, including access from coworkers' networks.
 
-SCORING
-1,000 points at start; decreases 30 points/second; round closes at 30s.
-Examples: 5s=850, 10s=700, 15s=550, 20s=400, 25s=250, 29s=130.
-Manual grading uses the timestamp when the answer arrived, not grading time.
-
-DEPLOY ON RENDER
-Extract the ZIP into the existing Holiday Answer Showdown GitHub repo,
-replacing same-named files. Keep Dockerfile, server.py, index.html and
-render.yaml in the repository root. Commit and redeploy the web service.
-Alternatively use a new repository/service to keep the previous version.
-Docker runtime; one server instance. The /health route is provided.
-Open the deployed HTTPS URL to host. Players use the room invite URL.
-Use the approved work network/hosting arrangement. Test before the event.
-Server memory holds scores, names and answers; restart/cold-start loses
-the room. No analytics or third-party scripts. Use display names only.
-
-LOCAL TEST
+LOCAL PRACTICE
 Windows: START-WINDOWS.bat (requires Python 3.10+).
-Other systems: python3 server.py; open http://localhost:8080.
-Localhost is not accessible to remote colleagues.
-Run python -m unittest -v for automated tests.
+macOS/Linux: python3 server.py. Open http://localhost:8080.
+Use separate tabs/devices for host and players. Localhost is not available
+to remote colleagues. Run python -m unittest -v for automated tests.
+
+PRIVACY
+Keep the host dashboard private since it contains submitted answers.
+Display names, guesses and scores live in server memory only. Use nicknames;
+share room codes only with intended participants. No third-party scripts. Image links are released per active round; correct
+coordinates are validated on the server and revealed only at round end.

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: holiday-answer-showdown
+    name: holiday-emoji-showdown
     runtime: docker
     plan: free
     healthCheckPath: /health
